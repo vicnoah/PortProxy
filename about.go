@@ -2,35 +2,55 @@ package main
 
 import (
 	"github.com/egoist/mygo/plugins/updater"
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 	"portproxy/locales"
 )
 
-func (a *app) aboutModal(c *ui.Context, d *design) {
-	ui.Modal(c, &a.about, func() {
-		ui.Column(c).Width(360).Gap(16).Children(func() {
-			ui.Column(c).Center().Gap(10).Children(func() {
-				ui.Box(c).Size(56, 56).Radius(16).Background(d.accent).Center().Children(func() {
-					ui.Icon(c, icoLogo).FontSize(30).TextColor(d.accentText)
-				})
-				ui.Text(c, appTitle).FontSize(20).FontWeight(600).SingleLine()
-				pill(c, "v"+appVersion(), d.accent, d.accent.Alpha(0.11))
+func (a *app) aboutModal(d *design) {
+	ui.Dialog(a.aboutOpen, func(panel ui.Element) {
+		ui.Column().Style(s.Width(360), s.Gap(16)).Children(func() {
+			ui.Column().Style(s.Align(s.Center), s.Justify(s.Center), s.Gap(10)).Children(func() {
+				ui.Box().
+					Style(
+						s.Width(56),
+						s.Height(56),
+						s.Radius(16),
+						s.Background(d.accent),
+						s.Align(s.Center),
+						s.Justify(s.Center),
+					).
+					Children(func() {
+						ui.Icon(icoLogo).Style(s.FontSize(30), s.TextColor(d.accentText))
+					})
+				ui.Text(appTitle).Style(s.FontSize(20), s.FontWeight(600), s.SingleLine(true))
+				pill("v"+appVersion(), d.accent, d.accent.Alpha(0.11))
 			})
 
-			ui.Divider(c)
+			ui.Divider()
 
-			ui.Text(c, locales.AboutDesc1()).FontSize(12.5).TextColor(d.text).
-				TextAlign(ui.Center).LineHeight(1.5)
-			ui.Text(c, locales.AboutDesc2()).
-				FontSize(11.5).TextColor(d.muted).TextAlign(ui.Center).LineHeight(1.5)
+			ui.Text(locales.AboutDesc1()).
+				Style(
+					s.FontSize(12.5),
+					s.TextColor(d.text),
+					s.TextAlign(s.Center),
+					s.LineHeight(1.5),
+				)
+			ui.Text(locales.AboutDesc2()).
+				Style(
+					s.FontSize(11.5),
+					s.TextColor(d.muted),
+					s.TextAlign(s.Center),
+					s.LineHeight(1.5),
+				)
 
-			ui.Row(c).Gap(8).Justify(ui.Center).Children(func() {
-				if ui.Button(c, locales.CheckForUpdates()).Clicked() {
+			ui.Row().Style(s.Gap(8), s.Justify(s.Center)).Children(func() {
+				ui.Button(locales.CheckForUpdates()).OnClick(func() {
 					updater.CheckForUpdates()
-				}
-				if ui.Button(c, locales.Close()).Clicked() {
-					a.about = false
-				}
+				})
+				ui.Button(locales.Close()).OnClick(func() {
+					a.later(func() { a.about = false })
+				})
 			})
 		})
 	})

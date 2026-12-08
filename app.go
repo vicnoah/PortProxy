@@ -29,7 +29,7 @@ func appVersion() string {
 	if v := mygo.App.Version(); v != "" {
 		return v
 	}
-	return "1.4.2"
+	return "1.4.3-beta.1"
 }
 
 var columnIDs = []string{
@@ -135,7 +135,6 @@ type app struct {
 	page         int
 	pageSize     int
 	appliedSig   string
-	pending      []func()
 	groupCounts  map[string]int
 	sideGroups   []string
 	totalRules   int
@@ -144,10 +143,24 @@ type app struct {
 	visibleRules int
 	groupTotal   int
 
-	list      ui.ListState
-	selection ui.Selection[string]
-	selected  int
-	sort      ui.SortOrder
+	columnLayout      ui.TableLayout
+	selection         *ui.Set[string]
+	selected          int
+	sort              ui.SortOrder
+	sortSignal        *ui.Signal[ui.SortOrder]
+	layoutSignal      *ui.Signal[ui.TableLayout]
+	revision          *ui.Signal[int]
+	setOpen           *ui.Signal[bool]
+	groupOpen         *ui.Signal[bool]
+	confirmGroupOpen  *ui.Signal[bool]
+	confirmDeleteOpen *ui.Signal[bool]
+	aboutOpen         *ui.Signal[bool]
+	setError          *ui.Signal[string]
+	groupError        *ui.Signal[string]
+	queryInput        *ui.Signal[string]
+	statusInput       *ui.Signal[int]
+	typeInput         *ui.Signal[string]
+	pageSizeInput     *ui.Signal[string]
 
 	status         string
 	serviceRunning bool
@@ -178,29 +191,38 @@ func newApp(store *data.Store, p Platform) (*app, error) {
 		return nil, err
 	}
 	a := &app{
-		store:          store,
-		p:              p,
-		cfg:            cfg,
-		active:         map[string]bool{},
-		statusIndex:    0,
-		page:           0,
-		pageSize:       data.LoadPageSize(),
-		groupCounts:    map[string]int{},
-		selected:       -1,
-		dirty:          true,
-		serviceRunning: true,
-		langOverride:   data.LoadLanguagePref(),
-		groups:         data.LoadCustomGroups(),
-		update:         func(fn func()) { fn() },
-		async:          func(fn func()) { fn() },
+		store:             store,
+		p:                 p,
+		cfg:               cfg,
+		active:            map[string]bool{},
+		statusIndex:       0,
+		page:              0,
+		pageSize:          data.LoadPageSize(),
+		groupCounts:       map[string]int{},
+		selected:          -1,
+		dirty:             true,
+		serviceRunning:    true,
+		langOverride:      data.LoadLanguagePref(),
+		groups:            data.LoadCustomGroups(),
+		selection:         ui.NewSet[string](),
+		revision:          ui.NewSignal(0),
+		setOpen:           ui.NewSignal(false),
+		groupOpen:         ui.NewSignal(false),
+		confirmGroupOpen:  ui.NewSignal(false),
+		confirmDeleteOpen: ui.NewSignal(false),
+		aboutOpen:         ui.NewSignal(false),
+		setError:          ui.NewSignal(""),
+		groupError:        ui.NewSignal(""),
+		queryInput:        ui.NewSignal(""),
+		statusInput:       ui.NewSignal(0),
+		typeInput:         ui.NewSignal(""),
+		pageSizeInput:     ui.NewSignal(strconv.Itoa(data.LoadPageSize())),
+		update:            func(fn func()) { fn() },
+		async:             func(fn func()) { fn() },
 	}
 	if len(cfg.ColumnWidths) != len(columnIDs) {
 		a.cfg.ColumnWidths = append([]int(nil), data.DefaultColumnWidths...)
 	}
-	a.list.Selected = &a.selected
-	a.list.Selection = &a.selection
-	a.list.Sort = &a.sort
-	a.list.RoundRows = true
 	a.applyColumnWidths()
 	return a, nil
 }
@@ -272,9 +294,7 @@ func (a *app) hasFilters() bool {
 		a.statusIndex != 0 || a.currentTypeFilter() != ""
 }
 
-// filterSig is the O(1) signature of everything that changes which rows
-// are shown. Comparing it keeps per-frame work independent of the number of
-// rules.
+// filterSig identifies the filter, page and sort settings used to build rows.
 func (a *app) filterSig() string {
 	return a.filterGroup + "\x00" + a.query + "\x00" +
 		strconv.Itoa(a.statusIndex) + "\x00" + a.currentTypeFilter() + "\x00" +
@@ -289,23 +309,25 @@ func (a *app) pageCount(n int) int {
 	return max(1, (n+a.pageSize-1)/a.pageSize)
 }
 
-// later defers an action that changes the row collection until the view has
-// finished building. Rebuilding a.rows while ui.Table is still iterating the
-// previous row count would index past the end and crash.
 func (a *app) later(fn func()) {
-	a.pending = append(a.pending, fn)
+	fn()
+	a.redraw()
 }
 
-func (a *app) runPending(c *ui.Context) {
-	if len(a.pending) == 0 {
-		return
-	}
-	fns := a.pending
-	a.pending = nil
-	for _, fn := range fns {
-		fn()
-	}
-	c.Invalidate()
+func (a *app) redraw() {
+	a.syncRows()
+	a.setOpen.Set(a.set.open)
+	a.groupOpen.Set(a.group.open)
+	a.confirmGroupOpen.Set(a.confirmOpen)
+	a.confirmDeleteOpen.Set(a.deleteConfirm.open)
+	a.aboutOpen.Set(a.about)
+	a.setError.Set(a.set.err)
+	a.groupError.Set(a.group.err)
+	a.queryInput.Set(a.query)
+	a.statusInput.Set(a.statusIndex)
+	a.typeInput.Set(a.typeChoice)
+	a.pageSizeInput.Set(strconv.Itoa(a.pageSize))
+	a.revision.Update(func(n int) int { return n + 1 })
 }
 
 func (a *app) clearFilters() {
@@ -330,14 +352,14 @@ func (a *app) gotoPage(p int) {
 	a.syncRows()
 }
 
-func (a *app) applyTheme(c *ui.Context) *design {
+func (a *app) applyTheme() *design {
+	c := ui.Current()
 	sys := c.Theme()
 	dark := sys != nil && sys.Dark
 	if a.designCache == nil || a.designDark != dark {
 		a.designCache = designFor(dark)
 		a.designDark = dark
 	}
-	c.SetTheme(a.designCache.t)
 	return a.designCache
 }
 
@@ -368,16 +390,23 @@ func (a *app) applyColumnWidths() {
 	for i, id := range columnIDs[:len(columnIDs)-1] {
 		m[id] = float32(widths[i])
 	}
-	a.list.Columns = ui.TableLayout{
+	a.columnLayout = ui.TableLayout{
 		Order:  append([]string(nil), columnIDs...),
 		Widths: m,
+	}
+	if a.layoutSignal != nil {
+		a.layoutSignal.Set(a.columnLayout)
 	}
 }
 
 func (a *app) readColumnWidths() []int {
 	out := append([]int(nil), a.cfg.ColumnWidths...)
 	for i, id := range columnIDs {
-		if w, ok := a.list.Columns.Widths[id]; ok && w > 0 {
+		layout := a.columnLayout
+		if a.layoutSignal != nil {
+			layout = a.layoutSignal.Peek()
+		}
+		if w, ok := layout.Widths[id]; ok && w > 0 {
 			out[i] = int(w)
 		}
 	}
@@ -663,15 +692,6 @@ func (a *app) rebuildRows() {
 	}
 
 	a.rows = rows
-	a.list.Key = func(i int) any {
-		if i < 0 || i >= len(a.rows) {
-			return i
-		}
-		return a.rows[i].key
-	}
-	a.list.Header = func(i int) bool {
-		return i >= 0 && i < len(a.rows) && a.rows[i].header
-	}
 	a.appliedSig = a.filterSig()
 	a.dirty = false
 }
@@ -690,10 +710,7 @@ func (a *app) setFilter(group string) {
 }
 
 func (a *app) selectedIDs() []string {
-	var ids []string
-	for k := range a.selection.All() {
-		ids = append(ids, k)
-	}
+	ids := append([]string(nil), a.selection.PeekKeys()...)
 	if len(ids) == 0 && a.selected >= 0 && a.selected < len(a.rows) {
 		if r := a.rows[a.selected]; r.hasRule {
 			ids = append(ids, r.key)
@@ -788,7 +805,9 @@ func (a *app) askDelete(ids []string) {
 func (a *app) confirmDelete() {
 	ids := a.deleteConfirm.ids
 	a.deleteConfirm = deleteConfirmForm{}
+	a.confirmDeleteOpen.Set(false)
 	a.deleteIDs(ids)
+	a.revision.Update(func(n int) int { return n + 1 })
 }
 
 func (a *app) deleteIDs(ids []string) {
@@ -860,6 +879,7 @@ func (a *app) setLanguage(tag string) {
 	if a.win != nil {
 		mygo.App.SetLocale(tag)
 	}
+	a.normalizeFilters()
 }
 
 func (a *app) exportDB() {

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.3-beta.1
+
+- Migrate to MyGo 1.0.0-beta.6 and its retained UI API.
+- Update dialogs, table, sidebar list, styling, localization, and updater integration.
+
 ## 1.4.2
 
 - Full reimplementation of the Windows `netsh interface portproxy` manager

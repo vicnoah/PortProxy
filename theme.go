@@ -1,6 +1,7 @@
 package main
 
 import (
+	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 )
 
@@ -10,94 +11,94 @@ import (
 type design struct {
 	t           *ui.Theme
 	dark        bool
-	bg          ui.Color
-	surface     ui.Color
-	surfaceAlt  ui.Color
-	border      ui.Color
-	text        ui.Color
-	muted       ui.Color
-	accent      ui.Color
-	accentText  ui.Color
-	success     ui.Color
-	successBg   ui.Color
-	danger      ui.Color
-	dangerBg    ui.Color
-	warning     ui.Color
-	focus       ui.Color
-	shadow      ui.Color
-	soft        ui.Color
-	accentHover ui.Color
+	bg          s.Color
+	surface     s.Color
+	surfaceAlt  s.Color
+	border      s.Color
+	text        s.Color
+	muted       s.Color
+	accent      s.Color
+	accentText  s.Color
+	success     s.Color
+	successBg   s.Color
+	danger      s.Color
+	dangerBg    s.Color
+	warning     s.Color
+	focus       s.Color
+	shadow      s.Color
+	soft        s.Color
+	accentHover s.Color
 
-	sideTop    ui.Color
-	sideBottom ui.Color
-	sideText   ui.Color
-	sideMuted  ui.Color
-	sideBorder ui.Color
-	sideHover  ui.Color
-	sideActive ui.Color
-	sideBadge  ui.Color
-	statFrom   ui.Color
-	statTo     ui.Color
-	statText   ui.Color
-	glow       ui.Color
-	selSwitch  ui.Color
+	sideTop    s.Color
+	sideBottom s.Color
+	sideText   s.Color
+	sideMuted  s.Color
+	sideBorder s.Color
+	sideHover  s.Color
+	sideActive s.Color
+	sideBadge  s.Color
+	statFrom   s.Color
+	statTo     s.Color
+	statText   s.Color
+	glow       s.Color
+	selSwitch  s.Color
 }
 
 func designFor(dark bool) *design {
 	d := &design{dark: dark}
 	// The sidebar is deliberately dark in both appearances, like a native
 	// desktop app's navigation column.
-	d.sideTop = ui.Oklch(0.235, 0.045, 266)
-	d.sideBottom = ui.Oklch(0.155, 0.032, 266)
-	d.sideText = ui.Oklch(0.975, 0.005, 260)
-	d.sideMuted = ui.Oklch(0.68, 0.022, 266)
-	d.sideBorder = ui.Oklch(0.33, 0.032, 266)
-	d.sideHover = ui.Oklch(0.295, 0.045, 266)
-	d.sideActive = ui.Oklch(0.345, 0.06, 266)
-	d.sideBadge = ui.Oklch(0.31, 0.045, 266)
-	d.statFrom = ui.Oklch(0.53, 0.19, 266)
-	d.statTo = ui.Oklch(0.62, 0.17, 296)
-	d.statText = ui.Oklch(0.99, 0, 0)
-	d.glow = ui.Oklch(0.68, 0.16, 266).Alpha(0.45)
+	d.sideTop = s.Oklch(0.235, 0.045, 266)
+	d.sideBottom = s.Oklch(0.155, 0.032, 266)
+	d.sideText = s.Oklch(0.975, 0.005, 260)
+	d.sideMuted = s.Oklch(0.68, 0.022, 266)
+	d.sideBorder = s.Oklch(0.33, 0.032, 266)
+	d.sideHover = s.Oklch(0.295, 0.045, 266)
+	d.sideActive = s.Oklch(0.345, 0.06, 266)
+	d.sideBadge = s.Oklch(0.31, 0.045, 266)
+	d.statFrom = s.Oklch(0.53, 0.19, 266)
+	d.statTo = s.Oklch(0.62, 0.17, 296)
+	d.statText = s.Oklch(0.99, 0, 0)
+	d.glow = s.Oklch(0.68, 0.16, 266).Alpha(0.45)
 	// A dark track keeps the white switch knob visible on the accent-colored
 	// selected row (mygo paints a chosen row with theme.Accent).
-	d.selSwitch = ui.Oklch(0.30, 0.045, 266)
+	d.selSwitch = s.Oklch(0.30, 0.045, 266)
 	if dark {
-		d.bg = ui.Oklch(0.175, 0.012, 260)
-		d.surface = ui.Oklch(0.205, 0.012, 260)
-		d.surfaceAlt = ui.Oklch(0.245, 0.012, 260)
-		d.border = ui.Oklch(0.305, 0.012, 260)
-		d.text = ui.Oklch(0.965, 0.005, 260)
-		d.muted = ui.Oklch(0.705, 0.014, 260)
-		d.accent = ui.Oklch(0.705, 0.145, 265)
-		d.accentHover = ui.Oklch(0.775, 0.13, 265)
-		d.accentText = ui.Oklch(0.175, 0.012, 260)
-		d.success = ui.Oklch(0.735, 0.16, 152)
-		d.successBg = ui.Oklch(0.27, 0.06, 152)
-		d.danger = ui.Oklch(0.705, 0.18, 27)
-		d.dangerBg = ui.Oklch(0.28, 0.06, 27)
-		d.warning = ui.Oklch(0.79, 0.15, 70)
-		d.focus = ui.Oklch(0.705, 0.145, 265)
-		d.soft = ui.Oklch(0.235, 0.012, 260)
-		d.shadow = ui.RGBA(0, 0, 0, 0.32)
+		d.bg = s.Oklch(0.175, 0.012, 260)
+		d.surface = s.Oklch(0.205, 0.012, 260)
+		d.surfaceAlt = s.Oklch(0.245, 0.012, 260)
+		d.border = s.Oklch(0.305, 0.012, 260)
+		d.text = s.Oklch(0.965, 0.005, 260)
+		d.muted = s.Oklch(0.705, 0.014, 260)
+		d.accent = s.Oklch(0.705, 0.145, 265)
+		d.accentHover = s.Oklch(0.775, 0.13, 265)
+		d.accentText = s.Oklch(0.175, 0.012, 260)
+		d.success = s.Oklch(0.735, 0.16, 152)
+		d.successBg = s.Oklch(0.27, 0.06, 152)
+		d.danger = s.Oklch(0.705, 0.18, 27)
+		d.dangerBg = s.Oklch(0.28, 0.06, 27)
+		d.warning = s.Oklch(0.79, 0.15, 70)
+		d.focus = s.Oklch(0.705, 0.145, 265)
+		d.soft = s.Oklch(0.235, 0.012, 260)
+		d.shadow = s.RGBA(0, 0, 0, 0.32)
 	} else {
-		d.bg = ui.Oklch(0.985, 0.004, 260)
-		d.surface = ui.Oklch(1, 0, 0)
-		d.surfaceAlt = ui.Oklch(0.972, 0.005, 260)
-		d.border = ui.Oklch(0.918, 0.006, 260)
-		d.text = ui.Oklch(0.22, 0.018, 260)
-		d.muted = ui.Oklch(0.55, 0.014, 260)
-		d.accent = ui.Oklch(0.52, 0.17, 265)
-		d.accentHover = ui.Oklch(0.455, 0.18, 265)
-		d.accentText = ui.Oklch(0.99, 0, 0)
-		d.success = ui.Oklch(0.60, 0.15, 152)
-		d.successBg = ui.Oklch(0.95, 0.055, 152)
-		d.danger = ui.Oklch(0.58, 0.20, 27)
-		d.dangerBg = ui.Oklch(0.955, 0.04, 27)
-		d.warning = ui.Oklch(0.68, 0.15, 70)
-		d.focus = ui.Oklch(0.60, 0.16, 265)
-		d.soft = ui.Oklch(0.963, 0.006, 260)
-		d.shadow = ui.RGBA(24, 28, 45, 0.10)
+		d.bg = s.Oklch(0.985, 0.004, 260)
+		d.surface = s.Oklch(1, 0, 0)
+		d.surfaceAlt = s.Oklch(0.972, 0.005, 260)
+		d.border = s.Oklch(0.918, 0.006, 260)
+		d.text = s.Oklch(0.22, 0.018, 260)
+		d.muted = s.Oklch(0.55, 0.014, 260)
+		d.accent = s.Oklch(0.52, 0.17, 265)
+		d.accentHover = s.Oklch(0.455, 0.18, 265)
+		d.accentText = s.Oklch(0.99, 0, 0)
+		d.success = s.Oklch(0.60, 0.15, 152)
+		d.successBg = s.Oklch(0.95, 0.055, 152)
+		d.danger = s.Oklch(0.58, 0.20, 27)
+		d.dangerBg = s.Oklch(0.955, 0.04, 27)
+		d.warning = s.Oklch(0.68, 0.15, 70)
+		d.focus = s.Oklch(0.60, 0.16, 265)
+		d.soft = s.Oklch(0.963, 0.006, 260)
+		d.shadow = s.RGBA(24, 28, 45, 0.10)
 	}
 
 	var base ui.Theme
@@ -180,8 +181,8 @@ var (
 )
 
 // pill is a small rounded status label.
-func pill(c *ui.Context, text string, fg, bg ui.Color) ui.Element {
-	return ui.Box(c).Padding(2, 8).Radius(999).Background(bg).Children(func() {
-		ui.Text(c, text).FontSize(11).FontWeight(600).SingleLine().TextColor(fg)
+func pill(text string, fg, bg s.Color) ui.Element {
+	return ui.Box().Style(s.Padding(2, 8), s.Radius(999), s.Background(bg)).Children(func() {
+		ui.Text(text).Style(s.FontSize(11), s.FontWeight(600), s.SingleLine(true), s.TextColor(fg))
 	})
 }

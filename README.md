@@ -3,7 +3,7 @@
 **English** · [简体中文](README.zh-CN.md)
 
 A Windows desktop manager for `netsh interface portproxy`, rebuilt with
-[mygo](https://mygo.egoist.dev)'s native UI. It is a full reimplementation of
+[MyGo 1.0](https://mygo.run/docs/ui)'s native UI. It is a full reimplementation of
 [zmjack/PortProxyGUI](https://github.com/zmjack/PortProxyGUI) and is fully
 data-compatible with it.
 
@@ -87,7 +87,7 @@ Windows installer (NSIS, in-place upgrade):
 ```sh
 go tool mygo build -platform windows/amd64
 # build/windows-amd64/PortProxy.exe
-# build/windows-amd64/portproxy-setup-1.4.2-amd64.exe
+# build/windows-amd64/portproxy-setup-1.4.3-beta.1-amd64.exe
 ```
 
 `MYGO_LOCALE=zh-Hans go run .` forces Chinese for one run.

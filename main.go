@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
-	"github.com/egoist/mygo/plugins/updater/native"
+	"github.com/egoist/mygo/plugins/updater"
 	"github.com/egoist/mygo/ui"
 	"portproxy/internal/data"
 	"portproxy/internal/win"
@@ -14,7 +14,7 @@ import (
 
 func main() {
 	// Signed auto-updates, with a native-UI update window (no webview).
-	mygo.Use(native.Plugin)
+	mygo.Use(updater.Plugin)
 
 	// Writing HKLM\SYSTEM\CurrentControlSet\Services\PortProxy needs the
 	// same administrator rights the original app asks for in its manifest.
@@ -60,7 +60,7 @@ func main() {
 			Content: ui.View(a.view),
 		})
 		a.win = mainWin
-		a.update = func(fn func()) { mainWin.Update(fn) }
+		a.update = func(fn func()) { mainWin.Update(func() { fn(); a.redraw() }) }
 		a.async = func(fn func()) { go fn() }
 
 		mainWin.OnResize(func() {

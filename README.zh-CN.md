@@ -2,7 +2,7 @@
 
 [English](README.md) · **简体中文**
 
-用 [mygo](https://mygo.egoist.dev) 原生 UI 重写的 Windows 端口转发管理工具，
+用 [MyGo 1.0](https://mygo.run/zh/docs/ui) 原生 UI 重写的 Windows 端口转发管理工具，
 是 [zmjack/PortProxyGUI](https://github.com/zmjack/PortProxyGUI) 的完整实现，
 并且与它的数据完全兼容。
 
@@ -80,7 +80,7 @@ WSL 2 默认走 NAT：Linux 子系统里监听的服务（比如 `:8080` 的开�
 ```sh
 go tool mygo build -platform windows/amd64
 # build/windows-amd64/PortProxy.exe
-# build/windows-amd64/portproxy-setup-1.4.2-amd64.exe
+# build/windows-amd64/portproxy-setup-1.4.3-beta.1-amd64.exe
 ```
 
 `MYGO_LOCALE=zh-Hans go run .` 可以单次强制中文。

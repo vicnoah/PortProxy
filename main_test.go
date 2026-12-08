@@ -91,6 +91,103 @@ func TestViewRenders(t *testing.T) {
 			t.Errorf("missing %q in %q", want, tt.Texts())
 		}
 	}
+	if got := tt.Untracked(); len(got) > 0 {
+		t.Errorf("untracked reads: %v", got)
+	}
+	if got := tt.OwnedWrites(); len(got) > 0 {
+		t.Errorf("owned writes: %v", got)
+	}
+	if got := tt.StaticEffects(); len(got) > 0 {
+		t.Errorf("static effects: %v", got)
+	}
+	tt.SetDark(true)
+	tt.Frame()
+	if !a.designDark {
+		t.Error("custom theme did not follow system dark mode")
+	}
+}
+
+func TestSearchKeepsFocusAcrossEdits(t *testing.T) {
+	a, _, _ := newTestApp(t)
+	tt := ui.NewTester(a.view, 1180, 760)
+	tt.Frame()
+	if err := tt.Click(locales.SearchRules()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Type("abc")
+	if !tt.Focused(locales.SearchRules()) {
+		t.Fatal("search lost focus after the first edit")
+	}
+	tt.Type("def")
+	if a.query != "abcdef" {
+		t.Fatalf("query = %q", a.query)
+	}
+}
+
+func TestRuleDialogEditsSignals(t *testing.T) {
+	a, _, _ := newTestApp(t)
+	tt := ui.NewTester(a.view, 1180, 760)
+	tt.Frame()
+	if err := tt.Click(locales.NewRule()); err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range []struct{ label, value string }{
+		{locales.ListenPort(), "4080"},
+		{locales.ConnectTo(), "127.0.0.1"},
+		{locales.ConnectPort(), "80"},
+	} {
+		if err := tt.Click(field.label); err != nil {
+			t.Fatal(err)
+		}
+		tt.Type(field.value)
+	}
+	if err := tt.Click(locales.Set()); err != nil {
+		t.Fatal(err)
+	}
+	if len(a.rules) != 1 || a.rules[0].ListenPort != 4080 || a.rules[0].ConnectTo != "127.0.0.1" {
+		t.Fatalf("rules = %+v, error = %q", a.rules, a.set.err)
+	}
+	if got := tt.Untracked(); len(got) > 0 {
+		t.Errorf("untracked reads: %v", got)
+	}
+	if got := tt.OwnedWrites(); len(got) > 0 {
+		t.Errorf("owned writes: %v", got)
+	}
+}
+
+func TestRuleDialogEscapeClearsOpenState(t *testing.T) {
+	a, _, _ := newTestApp(t)
+	tt := ui.NewTester(a.view, 1180, 760)
+	tt.Frame()
+	if err := tt.Click(locales.NewRule()); err != nil {
+		t.Fatal(err)
+	}
+	tt.Key(0, ui.KeyEscape)
+	if a.set.open || a.setOpen.Peek() {
+		t.Fatal("Escape left the rule dialog open")
+	}
+}
+
+func TestTableHeaderSortsRows(t *testing.T) {
+	a, _, store := newTestApp(t)
+	for _, port := range []int{9000, 1000} {
+		r := data.Rule{Type: "v4tov4", ListenOn: "*", ListenPort: port,
+			ConnectTo: "127.0.0.1", ConnectPort: 80}
+		if err := store.DB().Add(&r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a.refresh()
+	tt := ui.NewTester(a.view, 1180, 760)
+	tt.Frame()
+	for _, want := range []int{1000, 9000} {
+		if err := tt.Click(locales.ColListenPort()); err != nil {
+			t.Fatal(err)
+		}
+		if a.sort.Column != "listenPort" || len(a.rows) != 2 || a.rows[0].rule.ListenPort != want {
+			t.Fatalf("sort = %+v, rows = %+v", a.sort, a.rows)
+		}
+	}
 }
 
 func TestRefreshImportsRegistryProxies(t *testing.T) {
@@ -331,9 +428,12 @@ func TestDeleteFromMenuAndKeyNoCrash(t *testing.T) {
 		t.Fatal("context-menu delete must ask for confirmation")
 	}
 	a.confirmDelete()
-	tt.Frame()
+	tt.Advance(300 * time.Millisecond)
 
 	a.selection.Add(ids[1])
+	if err := tt.Click("v4tov4"); err != nil {
+		t.Fatal(err)
+	}
 	tt.Key(0, ui.KeyDelete)
 	tt.Frame()
 	if !a.deleteConfirm.open {
@@ -735,13 +835,14 @@ func TestLanguageMenu(t *testing.T) {
 	}
 }
 
-func snapshot(t *testing.T, name string, view func(c *ui.Context), w, h int, dark bool) {
+func snapshot(t *testing.T, name string, view func(), w, h int, dark bool) {
 	t.Helper()
 	dir := os.Getenv("SNAPSHOT")
 	if dir == "" {
 		return
 	}
-	tt := ui.NewTester(view, w, h)
+	tt := ui.NewTester(view, float32(w), float32(h))
+	defer tt.Close()
 	tt.SetDark(dark)
 	if tag := os.Getenv("MYGO_LOCALE"); tag != "" {
 		tt.SetLocale(tag)
