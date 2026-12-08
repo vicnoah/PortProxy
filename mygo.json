@@ -1,7 +1,7 @@
 {
   "name": "PortProxy",
   "identifier": "dev.portproxy.app",
-  "version": "1.4.3-beta.1",
+  "version": "1.4.3",
   "out": "build",
   "i18n": {
     "dir": "locales",

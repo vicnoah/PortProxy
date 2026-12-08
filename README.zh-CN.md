@@ -80,7 +80,7 @@ WSL 2 默认走 NAT：Linux 子系统里监听的服务（比如 `:8080` 的开�
 ```sh
 go tool mygo build -platform windows/amd64
 # build/windows-amd64/PortProxy.exe
-# build/windows-amd64/portproxy-setup-1.4.3-beta.1-amd64.exe
+# build/windows-amd64/portproxy-setup-1.4.3-amd64.exe
 ```
 
 `MYGO_LOCALE=zh-Hans go run .` 可以单次强制中文。

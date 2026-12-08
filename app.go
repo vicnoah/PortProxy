@@ -29,7 +29,7 @@ func appVersion() string {
 	if v := mygo.App.Version(); v != "" {
 		return v
 	}
-	return "1.4.3-beta.1"
+	return "1.4.3"
 }
 
 var columnIDs = []string{
