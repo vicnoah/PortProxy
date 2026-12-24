@@ -17,11 +17,14 @@ import (
 )
 
 type fakePlatform struct {
-	proxies      []win.Proxy
-	running      bool
-	flushed      bool
-	started      bool
-	paramChanges int
+	proxies         []win.Proxy
+	firewall        map[string]int
+	firewallAdds    []string
+	firewallRemoves []string
+	running         bool
+	flushed         bool
+	started         bool
+	paramChanges    int
 }
 
 func (f *fakePlatform) GetProxies() ([]win.Proxy, error) { return f.proxies, nil }
@@ -58,6 +61,21 @@ func (f *fakePlatform) StartService() error {
 }
 func (f *fakePlatform) ParamChange() error   { f.paramChanges++; return nil }
 func (f *fakePlatform) FlushDNSCache() error { f.flushed = true; return nil }
+func (f *fakePlatform) AllowInboundTCP(id string, port int) error {
+	if f.firewall == nil {
+		f.firewall = map[string]int{}
+	}
+	f.firewall[id] = port
+	f.firewallAdds = append(f.firewallAdds, id)
+	return nil
+}
+func (f *fakePlatform) RemoveInboundTCP(id string) error {
+	if f.firewall != nil {
+		delete(f.firewall, id)
+	}
+	f.firewallRemoves = append(f.firewallRemoves, id)
+	return nil
+}
 
 func newTestApp(t *testing.T) (*app, *fakePlatform, *data.Store) {
 	t.Helper()
@@ -311,6 +329,126 @@ func TestNewAndModifyProxy(t *testing.T) {
 	}
 }
 
+func TestFirewallPropertyFollowsRuleLifecycle(t *testing.T) {
+	a, p, store := newTestApp(t)
+	a.openNewProxy()
+	a.set.listenOn = "0.0.0.0"
+	a.set.listenPort = "8080"
+	a.set.connectTo = "127.0.0.1"
+	a.set.connectPort = "80"
+	a.set.firewall = true
+	a.applySetProxy()
+	rules, _ := store.DB().Rules()
+	if len(rules) != 1 || !rules[0].FirewallAllowed {
+		t.Fatalf("rules = %+v", rules)
+	}
+	if p.firewall[rules[0].Id] != 8080 {
+		t.Fatalf("firewall = %+v", p.firewall)
+	}
+
+	a.selection.Add(rules[0].Id)
+	a.selected = 0
+	a.disableSelected()
+	if _, ok := p.firewall[rules[0].Id]; ok {
+		t.Fatalf("firewall remained after disable: %+v", p.firewall)
+	}
+	rules, _ = store.DB().Rules()
+	if len(rules) != 1 || !rules[0].FirewallAllowed {
+		t.Fatalf("firewall intent was lost: %+v", rules)
+	}
+
+	a.enableSelected()
+	if p.firewall[rules[0].Id] != 8080 {
+		t.Fatalf("firewall was not restored: %+v", p.firewall)
+	}
+
+	a.openModifyFor(rules[0])
+	a.set.firewall = false
+	a.applySetProxy()
+	rules, _ = store.DB().Rules()
+	if rules[0].FirewallAllowed {
+		t.Fatal("firewall intent remained enabled")
+	}
+	if _, ok := p.firewall[rules[0].Id]; ok {
+		t.Fatal("firewall rule remained after unchecking")
+	}
+}
+
+func TestBatchEditUsesFilteredRulesAndKeepsIDs(t *testing.T) {
+	a, p, store := newTestApp(t)
+	for _, r := range []data.Rule{
+		{
+			Type: "v4tov4", ListenOn: "*", ListenPort: 3000,
+			ConnectTo: "10.0.0.1", ConnectPort: 80, Group: "ubuntu", FirewallAllowed: true,
+		},
+		{
+			Type: "v4tov4", ListenOn: "*", ListenPort: 3001,
+			ConnectTo: "10.0.0.2", ConnectPort: 81, Group: "ubuntu",
+		},
+		{
+			Type: "v4tov4", ListenOn: "*", ListenPort: 3002,
+			ConnectTo: "10.0.0.3", ConnectPort: 82, Group: "other",
+		},
+	} {
+		if err := store.DB().Add(&r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rules, _ := store.DB().Rules()
+	for _, r := range rules {
+		p.proxies = append(p.proxies, ruleToProxy(r))
+	}
+	a.refresh()
+	a.setFilter("ubuntu")
+	a.openBatchEdit()
+	if len(a.batch.ids) != 2 {
+		t.Fatalf("batch ids = %v", a.batch.ids)
+	}
+	a.batch.listenOnEnabled = true
+	a.batch.listenOn = "0.0.0.0"
+	a.batch.connectToEnabled = true
+	a.batch.connectTo = "127.0.0.1"
+	a.applyBatchEdit()
+
+	rules, _ = store.DB().Rules()
+	for _, r := range rules {
+		if r.Group == "ubuntu" {
+			if r.ListenOn != "0.0.0.0" || r.ConnectTo != "127.0.0.1" {
+				t.Errorf("ubuntu rule not updated: %+v", r)
+			}
+		} else if r.ListenOn != "*" || r.ConnectTo == "127.0.0.1" {
+			t.Errorf("other rule changed: %+v", r)
+		}
+	}
+	if a.batch.open {
+		t.Fatal("batch dialog stayed open")
+	}
+	if len(p.proxies) != 3 {
+		t.Fatalf("proxies = %+v", p.proxies)
+	}
+}
+
+func TestBatchEditDialogRendersFilteredTarget(t *testing.T) {
+	a, _, store := newTestApp(t)
+	for i := 0; i < 2; i++ {
+		r := data.Rule{
+			Type: "v4tov4", ListenOn: "*", ListenPort: 4000 + i,
+			ConnectTo: "127.0.0.1", ConnectPort: 80, Group: "ubuntu",
+		}
+		if err := store.DB().Add(&r); err != nil {
+			t.Fatal(err)
+		}
+	}
+	a.refresh()
+	a.setFilter("ubuntu")
+	a.openBatchEdit()
+	tt := ui.NewTester(a.view, 1180, 760)
+	tt.Frame()
+	if !tt.HasText(locales.BatchEditTitle()) || !tt.HasText(locales.BatchTargetFiltered(2)) {
+		t.Fatalf("batch dialog texts = %q", tt.Texts())
+	}
+}
+
 func TestInvalidPortShowsError(t *testing.T) {
 	a, _, _ := newTestApp(t)
 	a.openNewProxy()
@@ -454,8 +592,8 @@ func TestActionsColumnIsFixed(t *testing.T) {
 		t.Fatalf("columnIDs must stay at 7 for config.db compatibility: %v", columnIDs)
 	}
 	cols := a.tableColumns()
-	if len(cols) != len(columnIDs)+1 {
-		t.Fatalf("columns = %d, want %d", len(cols), len(columnIDs)+1)
+	if len(cols) != len(columnIDs)+2 {
+		t.Fatalf("columns = %d, want %d", len(cols), len(columnIDs)+2)
 	}
 	last := cols[len(cols)-1]
 	if last.ID != "actions" || !last.Fixed || last.Width != 78 {

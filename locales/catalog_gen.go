@@ -166,6 +166,18 @@ func (msgs Messages) ColComment() string {
 	return Catalog.Format(msgs.locale, "colComment", nil)
 }
 
+// ColFirewall says "Firewall"
+// in the language the app shows.
+func ColFirewall() string {
+	return i18n.Say(func(l string) string { return In(l).ColFirewall() })
+}
+
+// ColFirewall says "Firewall"
+// in the language of msgs.
+func (msgs Messages) ColFirewall() string {
+	return Catalog.Format(msgs.locale, "colFirewall", nil)
+}
+
 // EmptyTitle says "No forwarding rules"
 // in the language the app shows.
 func EmptyTitle() string {
@@ -1016,6 +1028,126 @@ func Group() string {
 // in the language of msgs.
 func (msgs Messages) Group() string {
 	return Catalog.Format(msgs.locale, "group", nil)
+}
+
+// AllowFirewall says "Allow Windows Firewall inbound TCP"
+// in the language the app shows.
+func AllowFirewall() string {
+	return i18n.Say(func(l string) string { return In(l).AllowFirewall() })
+}
+
+// AllowFirewall says "Allow Windows Firewall inbound TCP"
+// in the language of msgs.
+func (msgs Messages) AllowFirewall() string {
+	return Catalog.Format(msgs.locale, "allowFirewall", nil)
+}
+
+// FirewallOnlyEnabled says "Applied while the rule is enabled"
+// in the language the app shows.
+func FirewallOnlyEnabled() string {
+	return i18n.Say(func(l string) string { return In(l).FirewallOnlyEnabled() })
+}
+
+// FirewallOnlyEnabled says "Applied while the rule is enabled"
+// in the language of msgs.
+func (msgs Messages) FirewallOnlyEnabled() string {
+	return Catalog.Format(msgs.locale, "firewallOnlyEnabled", nil)
+}
+
+// BatchEdit says "Batch edit"
+// in the language the app shows.
+func BatchEdit() string {
+	return i18n.Say(func(l string) string { return In(l).BatchEdit() })
+}
+
+// BatchEdit says "Batch edit"
+// in the language of msgs.
+func (msgs Messages) BatchEdit() string {
+	return Catalog.Format(msgs.locale, "batchEdit", nil)
+}
+
+// BatchEditTitle says "Batch edit rules"
+// in the language the app shows.
+func BatchEditTitle() string {
+	return i18n.Say(func(l string) string { return In(l).BatchEditTitle() })
+}
+
+// BatchEditTitle says "Batch edit rules"
+// in the language of msgs.
+func (msgs Messages) BatchEditTitle() string {
+	return Catalog.Format(msgs.locale, "batchEditTitle", nil)
+}
+
+// BatchEditSub says "Only checked fields will be changed"
+// in the language the app shows.
+func BatchEditSub() string {
+	return i18n.Say(func(l string) string { return In(l).BatchEditSub() })
+}
+
+// BatchEditSub says "Only checked fields will be changed"
+// in the language of msgs.
+func (msgs Messages) BatchEditSub() string {
+	return Catalog.Format(msgs.locale, "batchEditSub", nil)
+}
+
+// BatchTargetFiltered says "Editing all {count} filtered rules"
+// in the language the app shows.
+func BatchTargetFiltered(count int) string {
+	return i18n.Say(func(l string) string { return In(l).BatchTargetFiltered(count) })
+}
+
+// BatchTargetFiltered says "Editing all {count} filtered rules"
+// in the language of msgs.
+func (msgs Messages) BatchTargetFiltered(count int) string {
+	return Catalog.Format(msgs.locale, "batchTargetFiltered", map[string]any{"count": count})
+}
+
+// BatchTargetSelected says "Editing {count} selected rules"
+// in the language the app shows.
+func BatchTargetSelected(count int) string {
+	return i18n.Say(func(l string) string { return In(l).BatchTargetSelected(count) })
+}
+
+// BatchTargetSelected says "Editing {count} selected rules"
+// in the language of msgs.
+func (msgs Messages) BatchTargetSelected(count int) string {
+	return Catalog.Format(msgs.locale, "batchTargetSelected", map[string]any{"count": count})
+}
+
+// BatchApply says "Apply changes"
+// in the language the app shows.
+func BatchApply() string {
+	return i18n.Say(func(l string) string { return In(l).BatchApply() })
+}
+
+// BatchApply says "Apply changes"
+// in the language of msgs.
+func (msgs Messages) BatchApply() string {
+	return Catalog.Format(msgs.locale, "batchApply", nil)
+}
+
+// BatchChooseField says "Choose at least one field to change."
+// in the language the app shows.
+func BatchChooseField() string {
+	return i18n.Say(func(l string) string { return In(l).BatchChooseField() })
+}
+
+// BatchChooseField says "Choose at least one field to change."
+// in the language of msgs.
+func (msgs Messages) BatchChooseField() string {
+	return Catalog.Format(msgs.locale, "batchChooseField", nil)
+}
+
+// BatchUpdatedMsg says "Updated {count} rules"
+// in the language the app shows.
+func BatchUpdatedMsg(count int) string {
+	return i18n.Say(func(l string) string { return In(l).BatchUpdatedMsg(count) })
+}
+
+// BatchUpdatedMsg says "Updated {count} rules"
+// in the language of msgs.
+func (msgs Messages) BatchUpdatedMsg(count int) string {
+	return Catalog.Format(msgs.locale, "batchUpdatedMsg", map[string]any{"count": count})
 }
 
 // PlaceholderListenOn says "0.0.0.0 or *"

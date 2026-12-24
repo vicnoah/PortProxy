@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.4-beta.1
+
+- Add batch editing for the currently filtered or selected rules.
+- Add an optional Windows Firewall inbound TCP rule per PortProxy rule.
+- Remove managed firewall access when a PortProxy rule is disabled or deleted.
+
 ## 1.4.3
 
 - Migrate to MyGo 1.0.0-beta.6 and its retained UI API.

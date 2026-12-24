@@ -38,6 +38,7 @@ func (a *app) setProxyModal(d *design) {
 		connectPort := ui.NewSignal(f.connectPort)
 		comment := ui.NewSignal(f.comment)
 		group := ui.NewSignal(f.group)
+		firewall := ui.NewSignal(f.firewall)
 		ui.Column().Style(s.Width(466), s.Gap(16)).Children(func() {
 			ui.Row().Style(s.Gap(11), s.Align(s.Center)).Children(func() {
 				icon := icoPlus
@@ -126,6 +127,10 @@ func (a *app) setProxyModal(d *design) {
 					OnChange(func() { f.group = group.Get() }).
 					Label(locales.Group()).Style(s.Width(s.Fill))
 			})
+			ui.Switch(firewall, "").
+				Label(locales.AllowFirewall()).
+				OnChange(func() { f.firewall = firewall.Get() }).
+				Tooltip(locales.FirewallOnlyEnabled())
 
 			ui.Show(func() bool { return a.setError.Get() != "" }, func() {
 				ui.Row().

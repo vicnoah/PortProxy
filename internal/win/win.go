@@ -29,6 +29,11 @@ type Proxy struct {
 	ConnectPort int
 }
 
+type Firewall interface {
+	AllowInboundTCP(ruleID string, port int) error
+	RemoveInboundTCP(ruleID string) error
+}
+
 func IsProxyType(s string) bool {
 	for _, t := range ProxyTypes {
 		if t == s {

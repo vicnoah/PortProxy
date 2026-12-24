@@ -29,7 +29,7 @@ func appVersion() string {
 	if v := mygo.App.Version(); v != "" {
 		return v
 	}
-	return "1.4.3"
+	return "1.4.4-beta.1"
 }
 
 var columnIDs = []string{
@@ -67,7 +67,17 @@ type Platform interface {
 	FlushDNSCache() error
 }
 
+type Firewall interface {
+	AllowInboundTCP(ruleID string, port int) error
+	RemoveInboundTCP(ruleID string) error
+}
+
 type osPlatform struct{}
+
+type noopFirewall struct{}
+
+func (noopFirewall) AllowInboundTCP(string, int) error { return nil }
+func (noopFirewall) RemoveInboundTCP(string) error     { return nil }
 
 func (osPlatform) GetProxies() ([]win.Proxy, error)   { return win.GetProxies() }
 func (osPlatform) AddOrUpdateProxy(p win.Proxy) error { return win.AddOrUpdateProxy(p) }
@@ -76,6 +86,10 @@ func (osPlatform) IsServiceRunning() (bool, error)    { return win.IsServiceRunn
 func (osPlatform) StartService() error                { return win.StartService() }
 func (osPlatform) ParamChange() error                 { return win.ParamChange() }
 func (osPlatform) FlushDNSCache() error               { return win.FlushDNSCache() }
+func (osPlatform) AllowInboundTCP(id string, port int) error {
+	return win.AllowInboundTCP(id, port)
+}
+func (osPlatform) RemoveInboundTCP(id string) error { return win.RemoveInboundTCP(id) }
 
 type row struct {
 	key      string
@@ -100,7 +114,26 @@ type setProxyForm struct {
 	connectTo   string
 	connectPort string
 	comment     string
+	firewall    bool
 	err         string
+}
+
+type batchEditForm struct {
+	open               bool
+	ids                []string
+	listenOnEnabled    bool
+	listenOn           string
+	listenPortEnabled  bool
+	listenPort         string
+	connectToEnabled   bool
+	connectTo          string
+	connectPortEnabled bool
+	connectPort        string
+	typeEnabled        bool
+	typ                string
+	commentEnabled     bool
+	comment            string
+	err                string
 }
 
 type groupForm struct {
@@ -156,6 +189,8 @@ type app struct {
 	confirmDeleteOpen *ui.Signal[bool]
 	aboutOpen         *ui.Signal[bool]
 	setError          *ui.Signal[string]
+	batchOpen         *ui.Signal[bool]
+	batchError        *ui.Signal[string]
 	groupError        *ui.Signal[string]
 	queryInput        *ui.Signal[string]
 	statusInput       *ui.Signal[int]
@@ -168,6 +203,7 @@ type app struct {
 	langOverride   string
 
 	set           setProxyForm
+	batch         batchEditForm
 	about         bool
 	group         groupForm
 	confirmOpen   bool
@@ -181,6 +217,7 @@ type app struct {
 	designDark  bool
 
 	win    *mygo.Window
+	fw     Firewall
 	update func(func())
 	async  func(func())
 }
@@ -189,6 +226,10 @@ func newApp(store *data.Store, p Platform) (*app, error) {
 	cfg, err := store.DB().GetAppConfig()
 	if err != nil {
 		return nil, err
+	}
+	fw, ok := p.(Firewall)
+	if !ok {
+		fw = noopFirewall{}
 	}
 	a := &app{
 		store:             store,
@@ -212,6 +253,8 @@ func newApp(store *data.Store, p Platform) (*app, error) {
 		confirmDeleteOpen: ui.NewSignal(false),
 		aboutOpen:         ui.NewSignal(false),
 		setError:          ui.NewSignal(""),
+		batchOpen:         ui.NewSignal(false),
+		batchError:        ui.NewSignal(""),
 		groupError:        ui.NewSignal(""),
 		queryInput:        ui.NewSignal(""),
 		statusInput:       ui.NewSignal(0),
@@ -219,6 +262,7 @@ func newApp(store *data.Store, p Platform) (*app, error) {
 		pageSizeInput:     ui.NewSignal(strconv.Itoa(data.LoadPageSize())),
 		update:            func(fn func()) { fn() },
 		async:             func(fn func()) { fn() },
+		fw:                fw,
 	}
 	if len(cfg.ColumnWidths) != len(columnIDs) {
 		a.cfg.ColumnWidths = append([]int(nil), data.DefaultColumnWidths...)
@@ -317,11 +361,13 @@ func (a *app) later(fn func()) {
 func (a *app) redraw() {
 	a.syncRows()
 	a.setOpen.Set(a.set.open)
+	a.batchOpen.Set(a.batch.open)
 	a.groupOpen.Set(a.group.open)
 	a.confirmGroupOpen.Set(a.confirmOpen)
 	a.confirmDeleteOpen.Set(a.deleteConfirm.open)
 	a.aboutOpen.Set(a.about)
 	a.setError.Set(a.set.err)
+	a.batchError.Set(a.batch.err)
 	a.groupError.Set(a.group.err)
 	a.queryInput.Set(a.query)
 	a.statusInput.Set(a.statusIndex)
@@ -505,6 +551,7 @@ func (a *app) refresh() {
 		return
 	}
 	a.active = active
+	a.reconcileFirewall()
 	a.dirty = true
 	a.syncRows()
 
@@ -734,6 +781,38 @@ func (a *app) clearSelection() {
 	a.selected = -1
 }
 
+func (a *app) reconcileFirewall() {
+	for _, r := range a.rules {
+		if a.active[ruleKey(r)] && r.FirewallAllowed {
+			if err := a.fw.AllowInboundTCP(r.Id, r.ListenPort); err != nil {
+				a.reportError(err)
+			}
+		} else if r.FirewallAllowed {
+			if err := a.fw.RemoveInboundTCP(r.Id); err != nil {
+				a.reportError(err)
+			}
+		}
+	}
+}
+
+func (a *app) restoreRuntime(r data.Rule, active bool) error {
+	if !active {
+		if r.FirewallAllowed {
+			if err := a.fw.RemoveInboundTCP(r.Id); err != nil {
+				return err
+			}
+		}
+		return a.p.DeleteProxy(ruleToProxy(r))
+	}
+	if err := a.p.AddOrUpdateProxy(ruleToProxy(r)); err != nil {
+		return err
+	}
+	if r.FirewallAllowed {
+		return a.fw.AllowInboundTCP(r.Id, r.ListenPort)
+	}
+	return nil
+}
+
 func (a *app) enableSelected() {
 	ids := a.selectedIDs()
 	n := 0
@@ -749,6 +828,13 @@ func (a *app) enableSelected() {
 		if err := a.p.AddOrUpdateProxy(ruleToProxy(*r)); err != nil {
 			a.reportError(err)
 			return
+		}
+		if r.FirewallAllowed {
+			if err := a.fw.AllowInboundTCP(r.Id, r.ListenPort); err != nil {
+				_ = a.p.DeleteProxy(ruleToProxy(*r))
+				a.reportError(err)
+				return
+			}
 		}
 		a.active[ruleKey(*r)] = true
 		n++
@@ -768,7 +854,16 @@ func (a *app) disableSelected() {
 		if r == nil || !a.active[ruleKey(*r)] {
 			continue
 		}
+		if r.FirewallAllowed {
+			if err := a.fw.RemoveInboundTCP(r.Id); err != nil {
+				a.reportError(err)
+				return
+			}
+		}
 		if err := a.p.DeleteProxy(ruleToProxy(*r)); err != nil {
+			if r.FirewallAllowed {
+				_ = a.fw.AllowInboundTCP(r.Id, r.ListenPort)
+			}
 			a.reportError(err)
 			return
 		}
@@ -813,10 +908,25 @@ func (a *app) confirmDelete() {
 func (a *app) deleteIDs(ids []string) {
 	for _, id := range ids {
 		if r := a.ruleByID(id); r != nil && a.active[ruleKey(*r)] {
+			if r.FirewallAllowed {
+				if err := a.fw.RemoveInboundTCP(r.Id); err != nil {
+					a.reportError(err)
+					return
+				}
+			}
 			if err := a.p.DeleteProxy(ruleToProxy(*r)); err != nil {
+				if r.FirewallAllowed {
+					_ = a.fw.AllowInboundTCP(r.Id, r.ListenPort)
+				}
 				a.reportError(err)
+				return
 			}
 			delete(a.active, ruleKey(*r))
+		} else if r := a.ruleByID(id); r != nil && r.FirewallAllowed {
+			if err := a.fw.RemoveInboundTCP(r.Id); err != nil {
+				a.reportError(err)
+				return
+			}
 		}
 	}
 	_ = a.p.ParamChange()
@@ -942,6 +1052,7 @@ func (a *app) openNewProxy() {
 		open: true, update: false,
 		typ: typeOptions()[0], group: group,
 		listenOn: "*", listenPort: "", connectTo: "", connectPort: "", comment: "",
+		firewall: false,
 	}
 }
 
@@ -1075,9 +1186,25 @@ func (a *app) toggleRule(r data.Rule, on bool) {
 			a.reportError(err)
 			return
 		}
+		if r.FirewallAllowed {
+			if err := a.fw.AllowInboundTCP(r.Id, r.ListenPort); err != nil {
+				_ = a.p.DeleteProxy(ruleToProxy(r))
+				a.reportError(err)
+				return
+			}
+		}
 		a.active[ruleKey(r)] = true
 	} else {
+		if r.FirewallAllowed {
+			if err := a.fw.RemoveInboundTCP(r.Id); err != nil {
+				a.reportError(err)
+				return
+			}
+		}
 		if err := a.p.DeleteProxy(ruleToProxy(r)); err != nil {
+			if r.FirewallAllowed {
+				_ = a.fw.AllowInboundTCP(r.Id, r.ListenPort)
+			}
 			a.reportError(err)
 			return
 		}
@@ -1095,7 +1222,7 @@ func (a *app) openModifyFor(r data.Rule) {
 		typ: r.Type, group: r.Group,
 		listenOn: r.ListenOn, listenPort: strconv.Itoa(r.ListenPort),
 		connectTo: r.ConnectTo, connectPort: strconv.Itoa(r.ConnectPort),
-		comment: r.Comment,
+		comment: r.Comment, firewall: r.FirewallAllowed,
 	}
 }
 
@@ -1120,13 +1247,14 @@ func (a *app) applySetProxy() {
 		return
 	}
 	r := data.Rule{
-		Type:        strings.TrimSpace(f.typ),
-		ListenOn:    strings.TrimSpace(f.listenOn),
-		ListenPort:  lp,
-		ConnectTo:   strings.TrimSpace(f.connectTo),
-		ConnectPort: cp,
-		Comment:     strings.TrimSpace(f.comment),
-		Group:       strings.TrimSpace(f.group),
+		Type:            strings.TrimSpace(f.typ),
+		ListenOn:        strings.TrimSpace(f.listenOn),
+		ListenPort:      lp,
+		ConnectTo:       strings.TrimSpace(f.connectTo),
+		ConnectPort:     cp,
+		Comment:         strings.TrimSpace(f.comment),
+		Group:           strings.TrimSpace(f.group),
+		FirewallAllowed: f.firewall,
 	}
 	if r.Type == locales.AutoType() {
 		r.Type = getPassType(r.ListenOn, r.ConnectTo)
@@ -1135,30 +1263,67 @@ func (a *app) applySetProxy() {
 		f.err = fmt.Sprintf("Unknow type for (%s -> %s).", r.ListenOn, r.ConnectTo)
 		return
 	}
+	var old *data.Rule
+	oldActive := false
 	if f.update {
-		old, err := a.store.DB().
-			GetRule(f.original.Type, f.original.ListenOn, f.original.ListenPort)
-		if err != nil {
+		old = a.ruleByID(f.selectedID)
+		if old == nil {
+			f.err = "rule not found"
+			return
+		}
+		oldCopy := *old
+		old = &oldCopy
+		oldActive = a.active[ruleKey(*old)]
+		r.Id = old.Id
+	}
+	if oldActive {
+		if old.FirewallAllowed {
+			if err := a.fw.RemoveInboundTCP(old.Id); err != nil {
+				f.err = err.Error()
+				return
+			}
+		}
+		if err := a.p.DeleteProxy(ruleToProxy(*old)); err != nil {
 			f.err = err.Error()
 			return
 		}
-		if old != nil {
-			if err := a.p.DeleteProxy(ruleToProxy(*old)); err != nil {
-				f.err = err.Error()
-				return
+	}
+	if !f.update || oldActive {
+		if err := a.p.AddOrUpdateProxy(ruleToProxy(r)); err != nil {
+			if oldActive {
+				_ = a.restoreRuntime(*old, true)
 			}
-			if err := a.store.DB().Remove(*old); err != nil {
+			f.err = err.Error()
+			return
+		}
+		if r.FirewallAllowed {
+			if err := a.fw.AllowInboundTCP(r.Id, r.ListenPort); err != nil {
+				_ = a.p.DeleteProxy(ruleToProxy(r))
+				if oldActive {
+					_ = a.restoreRuntime(*old, true)
+				}
 				f.err = err.Error()
 				return
 			}
 		}
 	}
-	if err := a.p.AddOrUpdateProxy(ruleToProxy(r)); err != nil {
-		f.err = err.Error()
-		return
+	var dbErr error
+	if f.update {
+		dbErr = a.store.DB().Replace(r)
+	} else {
+		dbErr = a.store.DB().Add(&r)
 	}
-	if err := a.store.DB().Add(&r); err != nil {
-		f.err = err.Error()
+	if dbErr != nil {
+		if !f.update || oldActive {
+			if r.FirewallAllowed {
+				_ = a.fw.RemoveInboundTCP(r.Id)
+			}
+			_ = a.p.DeleteProxy(ruleToProxy(r))
+		}
+		if oldActive {
+			_ = a.restoreRuntime(*old, true)
+		}
+		f.err = dbErr.Error()
 		return
 	}
 	if r.Group != "" {
@@ -1182,4 +1347,178 @@ func (a *app) applySetProxy() {
 	a.refresh()
 	a.setStatus(locales.SavedMsg())
 	a.notify(locales.SavedMsg())
+}
+
+func (a *app) batchTargetIDs() []string {
+	if ids := append([]string(nil), a.selection.PeekKeys()...); len(ids) > 0 {
+		sort.Strings(ids)
+		return ids
+	}
+	q := strings.ToLower(strings.TrimSpace(a.query))
+	ids := make([]string, 0, len(a.rules))
+	for _, r := range a.rules {
+		if a.matchesFilter(r) && a.matchesQuery(r, q) {
+			ids = append(ids, r.Id)
+		}
+	}
+	sort.Strings(ids)
+	return ids
+}
+
+func (a *app) openBatchEdit() {
+	ids := a.batchTargetIDs()
+	if len(ids) == 0 {
+		return
+	}
+	a.batch = batchEditForm{
+		open: true, ids: ids,
+		typ: typeOptions()[0],
+	}
+}
+
+func (a *app) batchRule(id string) *data.Rule {
+	for i := range a.rules {
+		if a.rules[i].Id == id {
+			return &a.rules[i]
+		}
+	}
+	return nil
+}
+
+func (a *app) applyBatchEdit() {
+	f := &a.batch
+	if !f.listenOnEnabled && !f.listenPortEnabled && !f.connectToEnabled &&
+		!f.connectPortEnabled && !f.typeEnabled && !f.commentEnabled {
+		f.err = locales.BatchChooseField()
+		return
+	}
+
+	oldRules := make([]data.Rule, 0, len(f.ids))
+	newRules := make([]data.Rule, 0, len(f.ids))
+	for _, id := range f.ids {
+		r := a.batchRule(id)
+		if r == nil {
+			f.err = "rule not found"
+			return
+		}
+		old := *r
+		next := old
+		if f.listenOnEnabled {
+			next.ListenOn = strings.TrimSpace(f.listenOn)
+		}
+		if f.listenPortEnabled {
+			port, err := data.ParsePort(f.listenPort)
+			if err != nil {
+				f.err = err.Error()
+				return
+			}
+			next.ListenPort = port
+		}
+		if f.connectToEnabled {
+			next.ConnectTo = strings.TrimSpace(f.connectTo)
+		}
+		if f.connectPortEnabled {
+			port, err := data.ParsePort(f.connectPort)
+			if err != nil {
+				f.err = err.Error()
+				return
+			}
+			next.ConnectPort = port
+		}
+		if f.typeEnabled {
+			next.Type = strings.TrimSpace(f.typ)
+			if next.Type == locales.AutoType() {
+				next.Type = getPassType(next.ListenOn, next.ConnectTo)
+			}
+		}
+		if f.commentEnabled {
+			next.Comment = strings.TrimSpace(f.comment)
+		}
+		if !data.IsProxyType(next.Type) {
+			f.err = fmt.Sprintf("Unknown type for (%s -> %s).", next.ListenOn, next.ConnectTo)
+			return
+		}
+		if !next.Valid() {
+			f.err = fmt.Sprintf("invalid rule for (%s -> %s)", next.ListenOn, next.ConnectTo)
+			return
+		}
+		oldRules = append(oldRules, old)
+		newRules = append(newRules, next)
+	}
+
+	targets := map[string]bool{}
+	for _, r := range oldRules {
+		targets[r.Id] = true
+	}
+	seen := map[string]string{}
+	for _, r := range a.rules {
+		if !targets[r.Id] {
+			seen[ruleKey(r)] = r.Id
+		}
+	}
+	for _, r := range newRules {
+		if other, ok := seen[ruleKey(r)]; ok && other != r.Id {
+			f.err = fmt.Sprintf("duplicate rule after edit: %s:%d", r.ListenOn, r.ListenPort)
+			return
+		}
+		if other, ok := seen[ruleKey(r)]; ok && other == r.Id {
+			f.err = fmt.Sprintf("duplicate rule after edit: %s:%d", r.ListenOn, r.ListenPort)
+			return
+		}
+		seen[ruleKey(r)] = r.Id
+	}
+
+	rollback := func() {
+		for i := len(newRules) - 1; i >= 0; i-- {
+			old, next := oldRules[i], newRules[i]
+			if !a.active[ruleKey(old)] {
+				continue
+			}
+			if next.FirewallAllowed {
+				_ = a.fw.RemoveInboundTCP(next.Id)
+			}
+			_ = a.p.DeleteProxy(ruleToProxy(next))
+			_ = a.restoreRuntime(old, true)
+		}
+	}
+	for i := range newRules {
+		if !a.active[ruleKey(oldRules[i])] {
+			continue
+		}
+		old, next := oldRules[i], newRules[i]
+		if old.FirewallAllowed {
+			if err := a.fw.RemoveInboundTCP(old.Id); err != nil {
+				rollback()
+				f.err = err.Error()
+				return
+			}
+		}
+		if err := a.p.DeleteProxy(ruleToProxy(old)); err != nil {
+			rollback()
+			f.err = err.Error()
+			return
+		}
+		if err := a.p.AddOrUpdateProxy(ruleToProxy(next)); err != nil {
+			rollback()
+			f.err = err.Error()
+			return
+		}
+		if next.FirewallAllowed {
+			if err := a.fw.AllowInboundTCP(next.Id, next.ListenPort); err != nil {
+				rollback()
+				f.err = err.Error()
+				return
+			}
+		}
+	}
+	if err := a.store.DB().ReplaceMany(newRules); err != nil {
+		rollback()
+		f.err = err.Error()
+		return
+	}
+	_ = a.p.ParamChange()
+	a.batch = batchEditForm{}
+	a.refresh()
+	a.setStatus(locales.BatchUpdatedMsg(len(newRules)))
+	a.notify(locales.BatchUpdatedMsg(len(newRules)))
 }

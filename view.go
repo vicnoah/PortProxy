@@ -23,6 +23,7 @@ func (a *app) view() {
 	a.typeInput = ui.NewSignal(a.typeChoice)
 	a.pageSizeInput = ui.NewSignal(strconv.Itoa(a.pageSize))
 	a.setOpen = ui.NewSignal(a.set.open)
+	a.batchOpen = ui.NewSignal(a.batch.open)
 	a.groupOpen = ui.NewSignal(a.group.open)
 	a.confirmGroupOpen = ui.NewSignal(a.confirmOpen)
 	a.confirmDeleteOpen = ui.NewSignal(a.deleteConfirm.open)
@@ -32,6 +33,13 @@ func (a *app) view() {
 		if !open {
 			a.set.err = ""
 			a.setError.Set("")
+		}
+	})
+	ui.Watch(a.batchOpen.Get, func(open, _ bool) {
+		a.batch.open = open
+		if !open {
+			a.batch.err = ""
+			a.batchError.Set("")
 		}
 	})
 	ui.Watch(a.groupOpen.Get, func(open, _ bool) {
@@ -88,6 +96,7 @@ func (a *app) view() {
 		a.groupModal(d)
 		a.confirmGroupModal(d)
 		a.confirmDeleteModal(d)
+		a.batchModal(d)
 	})
 	ui.Watch(a.revision.Get, func(int, int) {
 		if a.toastMsg != "" {
@@ -506,7 +515,7 @@ func pageSizeOptions() []string {
 func (a *app) tableColumns() []ui.TableColumn {
 	widths := a.displayWidths()
 	titles := columnTitles()
-	cols := make([]ui.TableColumn, 0, len(columnIDs)+1)
+	cols := make([]ui.TableColumn, 0, len(columnIDs)+2)
 	for i, id := range columnIDs {
 		col := ui.TableColumn{
 			ID: id, Title: titles[i],
@@ -526,6 +535,10 @@ func (a *app) tableColumns() []ui.TableColumn {
 	// A dedicated fixed column keeps row actions aligned regardless of how
 	// long (or empty) the comment in the previous column is. It is not part
 	// of columnIDs, so config.db keeps its 7 configurable column widths.
+	cols = append(cols, ui.TableColumn{
+		ID: "firewall", Title: locales.ColFirewall(),
+		Width: 82, MinWidth: 82, Fixed: true, Sortable: false,
+	})
 	cols = append(cols, ui.TableColumn{
 		ID: "actions", Title: locales.ColActions(),
 		Width: 78, MinWidth: 78, Fixed: true, Sortable: false,
@@ -882,6 +895,24 @@ func (a *app) cell(d *design, rw row, col int) {
 			ui.Text(text).Style(style.FontSize(12), style.TextColor(color), style.SingleLine(true))
 		}
 	case 7:
+		allowed := rule.FirewallAllowed
+		effective := allowed && rw.active
+		color := muted.Alpha(0.55)
+		if effective {
+			color = d.success
+		} else if allowed {
+			color = muted
+		}
+		ui.Icon(icoShield).Style(style.FontSize(15), style.TextColor(color)).Tooltip(func() string {
+			if effective {
+				return locales.AllowFirewall()
+			}
+			if allowed {
+				return locales.FirewallOnlyEnabled()
+			}
+			return locales.ColFirewall()
+		}())
+	case 8:
 		ui.Row().
 			Style(
 				style.Gap(2),
@@ -964,6 +995,7 @@ func (a *app) statusBar(d *design) {
 func (a *app) buildContextMenu(m *ui.Menu) {
 	ids := a.selectedIDs()
 	anySel, oneSel := len(ids) > 0, len(ids) == 1
+	batchIDs := a.batchTargetIDs()
 	anyDisabled, anyEnabled := false, false
 	for _, id := range ids {
 		if r := a.ruleByID(id); r != nil {
@@ -1016,6 +1048,9 @@ func (a *app) buildContextMenu(m *ui.Menu) {
 	m.Item(locales.Delete()).Disabled(!anySel).
 		Shortcut(0, ui.KeyDelete).OnClick(func() {
 		a.later(a.deleteSelected)
+	})
+	m.Item(locales.BatchEdit()).Disabled(len(batchIDs) == 0).OnClick(func() {
+		a.later(a.openBatchEdit)
 	})
 	m.Separator()
 	m.Submenu(locales.More(), a.buildMoreMenu)

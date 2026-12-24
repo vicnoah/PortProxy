@@ -12,14 +12,15 @@ var ProxyTypes = []string{"v4tov4", "v4tov6", "v6tov4", "v6tov6"}
 // Rule is one port forwarding rule, matching the "rules" table of
 // PortProxyGUI's config.db exactly.
 type Rule struct {
-	Id          string
-	Type        string
-	ListenOn    string
-	ListenPort  int
-	ConnectTo   string
-	ConnectPort int
-	Comment     string
-	Group       string
+	Id              string
+	Type            string
+	ListenOn        string
+	ListenPort      int
+	ConnectTo       string
+	ConnectPort     int
+	Comment         string
+	Group           string
+	FirewallAllowed bool
 }
 
 func (r Rule) Valid() bool { return r.ListenPort > 0 && r.ConnectPort > 0 }
@@ -31,7 +32,8 @@ func (r Rule) EqualsKeys(o Rule) bool {
 
 func (r Rule) Equal(o Rule) bool {
 	return r.Id == o.Id && r.EqualsKeys(o) && r.ConnectTo == o.ConnectTo &&
-		r.ConnectPort == o.ConnectPort && r.Comment == o.Comment && r.Group == o.Group
+		r.ConnectPort == o.ConnectPort && r.Comment == o.Comment && r.Group == o.Group &&
+		r.FirewallAllowed == o.FirewallAllowed
 }
 
 func IsProxyType(s string) bool {

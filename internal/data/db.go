@@ -41,6 +41,11 @@ const createConfigs = "CREATE TABLE configs (\n\tItem text,\n\t`Key` text,\n\tVa
 
 const createConfigsIndex = "CREATE UNIQUE INDEX IF NOT EXISTS IX_Configs_Key ON configs ( Item, `Key` );"
 
+const createFirewall = `CREATE TABLE IF NOT EXISTS portproxy_firewall (
+	RuleId text PRIMARY KEY,
+	Allowed integer NOT NULL DEFAULT 0
+);`
+
 type DB struct {
 	db   *sql.DB
 	path string
@@ -182,6 +187,7 @@ func (d *DB) migrate() error {
 	}
 
 	stmts := []string{
+		createFirewall,
 		"CREATE UNIQUE INDEX IF NOT EXISTS IX_Rules_Type_ListenOn_ListenPort ON Rules ( Type, ListenOn, ListenPort );",
 		createConfigsIndex,
 		"INSERT OR IGNORE INTO configs ( Item, `Key`, Value ) VALUES ( 'MainWindow', 'Width', '720' );",
@@ -204,14 +210,15 @@ func (d *DB) migrate() error {
 	return nil
 }
 
-const selectRules = "SELECT Id, Type, ListenOn, ListenPort, ConnectTo, ConnectPort, Comment, `Group` FROM Rules"
+const selectRules = "SELECT r.Id, r.Type, r.ListenOn, r.ListenPort, r.ConnectTo, r.ConnectPort, r.Comment, r.`Group`, COALESCE(f.Allowed, 0) FROM Rules r LEFT JOIN portproxy_firewall f ON f.RuleId = r.Id"
 
 func scanRule(rows *sql.Rows) (Rule, error) {
 	var r Rule
 	var id, typ, listenOn, connectTo, comment, group sql.NullString
 	var listenPort, connectPort sql.NullInt64
+	var firewall sql.NullInt64
 	if err := rows.Scan(&id, &typ, &listenOn, &listenPort, &connectTo,
-		&connectPort, &comment, &group); err != nil {
+		&connectPort, &comment, &group, &firewall); err != nil {
 		return r, err
 	}
 	r.Id = id.String
@@ -222,6 +229,7 @@ func scanRule(rows *sql.Rows) (Rule, error) {
 	r.ConnectPort = int(connectPort.Int64)
 	r.Comment = comment.String
 	r.Group = group.String
+	r.FirewallAllowed = firewall.Int64 != 0
 	return r, nil
 }
 
@@ -262,7 +270,11 @@ func (d *DB) GetRule(typ, listenOn string, listenPort int) (*Rule, error) {
 
 func (d *DB) Add(r *Rule) error {
 	id := NewId()
-	_, err := d.db.Exec(
+	tx, err := d.db.Begin()
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(
 		"INSERT INTO Rules (Id, Type, ListenOn, ListenPort, ConnectTo, ConnectPort, Comment, `Group`) "+
 			"VALUES (?, ?, ?, ?, ?, ?, ?, ?);",
 		id,
@@ -275,6 +287,18 @@ func (d *DB) Add(r *Rule) error {
 		r.Group,
 	)
 	if err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+	if r.FirewallAllowed {
+		if _, err := tx.Exec(
+			"INSERT INTO portproxy_firewall (RuleId, Allowed) VALUES (?, 1);", id,
+		); err != nil {
+			_ = tx.Rollback()
+			return err
+		}
+	}
+	if err := tx.Commit(); err != nil {
 		return err
 	}
 	r.Id = id
@@ -297,7 +321,81 @@ func (d *DB) Update(r Rule) error {
 }
 
 func (d *DB) Remove(r Rule) error {
+	if _, err := d.db.Exec("DELETE FROM portproxy_firewall WHERE RuleId = ?;", r.Id); err != nil {
+		return err
+	}
 	_, err := d.db.Exec("DELETE FROM Rules WHERE Id = ?;", r.Id)
+	return err
+}
+
+func (d *DB) Replace(r Rule) error {
+	tx, err := d.db.Begin()
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(
+		"UPDATE Rules SET Type = ?, ListenOn = ?, ListenPort = ?, ConnectTo = ?, ConnectPort = ?, Comment = ?, `Group` = ? WHERE Id = ?;",
+		r.Type,
+		r.ListenOn,
+		r.ListenPort,
+		r.ConnectTo,
+		r.ConnectPort,
+		r.Comment,
+		r.Group,
+		r.Id,
+	)
+	if err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+	if r.FirewallAllowed {
+		_, err = tx.Exec(
+			"INSERT INTO portproxy_firewall (RuleId, Allowed) VALUES (?, 1) ON CONFLICT(RuleId) DO UPDATE SET Allowed = 1;",
+			r.Id,
+		)
+	} else {
+		_, err = tx.Exec("DELETE FROM portproxy_firewall WHERE RuleId = ?;", r.Id)
+	}
+	if err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+	return tx.Commit()
+}
+
+func (d *DB) ReplaceMany(rules []Rule) error {
+	tx, err := d.db.Begin()
+	if err != nil {
+		return err
+	}
+	for _, r := range rules {
+		if _, err := tx.Exec(
+			"UPDATE Rules SET Type = ?, ListenOn = ?, ListenPort = ?, ConnectTo = ?, ConnectPort = ?, Comment = ?, `Group` = ? WHERE Id = ?;",
+			r.Type,
+			r.ListenOn,
+			r.ListenPort,
+			r.ConnectTo,
+			r.ConnectPort,
+			r.Comment,
+			r.Group,
+			r.Id,
+		); err != nil {
+			_ = tx.Rollback()
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func (d *DB) SetFirewallAllowed(id string, allowed bool) error {
+	if !allowed {
+		_, err := d.db.Exec("DELETE FROM portproxy_firewall WHERE RuleId = ?;", id)
+		return err
+	}
+	_, err := d.db.Exec(
+		"INSERT INTO portproxy_firewall (RuleId, Allowed) VALUES (?, 1) ON CONFLICT(RuleId) DO UPDATE SET Allowed = 1;",
+		id,
+	)
 	return err
 }
 

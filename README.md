@@ -63,9 +63,10 @@ this a two-field edit instead of a `netsh` command line:
 
 Two Windows-side notes:
 
-- PortProxy does **not** configure the Windows Firewall. Allow inbound TCP on
-  the listen port once, e.g.
-  `netsh advfirewall firewall add rule name="PortProxy 8080" dir=in action=allow protocol=TCP localport=8080`.
+- Enable **Allow through firewall** on a rule when it should open its listen
+  port in Windows Firewall. PortProxy manages only the matching rule it created;
+  disabling the PortProxy rule removes that firewall access, and enabling it
+  again restores access when the option remains checked.
 - The `iphlpsvc` (IP Helper) service must be running — the status bar warns
   and offers to start it if not.
 
@@ -87,7 +88,7 @@ Windows installer (NSIS, in-place upgrade):
 ```sh
 go tool mygo build -platform windows/amd64
 # build/windows-amd64/PortProxy.exe
-# build/windows-amd64/portproxy-setup-1.4.3-amd64.exe
+# build/windows-amd64/portproxy-setup-1.4.4-beta.1-amd64.exe
 ```
 
 `MYGO_LOCALE=zh-Hans go run .` forces Chinese for one run.
