@@ -29,7 +29,7 @@ func appVersion() string {
 	if v := mygo.App.Version(); v != "" {
 		return v
 	}
-	return "1.4.4-beta.3"
+	return "1.4.4-beta.4"
 }
 
 var columnIDs = []string{
@@ -205,6 +205,7 @@ type app struct {
 
 	set           setProxyForm
 	batch         batchEditForm
+	batchMode     bool
 	about         bool
 	group         groupForm
 	confirmOpen   bool

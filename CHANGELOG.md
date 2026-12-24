@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.4-beta.4
+
+- Replace the persistent batch edit text row with a single toolbar switch.
+- Show compact edit icons above editable columns only while batch mode is enabled.
+
 ## 1.4.4-beta.3
 
 - Hide the console window while synchronizing Windows Firewall rules.

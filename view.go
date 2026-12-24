@@ -434,6 +434,10 @@ func (a *app) topbar() {
 				func() { a.later(a.doRefresh) })
 			iconOnlyButton(icoZap, locales.FlushDNS(),
 				func() { a.later(a.flushDNS) })
+			batchMode := ui.NewSignal(a.batchMode)
+			ui.Switch(batchMode, locales.BatchEdit()).OnChange(func() {
+				a.later(func() { a.batchMode = batchMode.Get() })
+			})
 			iconButton(locales.NewRule(), icoPlus, true).OnClick(func() {
 				a.later(a.openNewProxy)
 			})
@@ -616,19 +620,28 @@ func (a *app) filterBar(d *design) {
 }
 
 func (a *app) batchColumnBar(d *design) {
+	if !a.batchMode {
+		return
+	}
 	widths := a.displayWidths()
-	ui.Row().Style(style.Height(42), style.NoShrink(true), style.Gap(0)).Children(func() {
+	ui.Row().Style(style.Height(34), style.NoShrink(true), style.Gap(0)).Children(func() {
 		cell := func(width float32, label string, fn func()) {
 			ui.Box().Style(
-				style.Width(width), style.MinWidth(width), style.Height(42),
+				style.Width(width), style.MinWidth(width), style.Height(34),
 				style.Padding(0, 6), style.Align(style.Center), style.Justify(style.Center),
 			).Children(func() {
 				if label == "" {
 					return
 				}
-				ui.Button(locales.BatchEdit()).
-					Tooltip(label).
-					OnClick(func() { a.later(fn) })
+				button := ui.ButtonBase().Label(label).Tooltip(label).Children(func() {
+					ui.Icon(icoEdit).Style(style.FontSize(14), style.TextColor(d.muted))
+				})
+				button.Style(
+					style.Width(28), style.Height(28), style.Radius(6),
+					style.Align(style.Center), style.Justify(style.Center),
+					style.Hover(style.Background(d.soft)),
+				)
+				button.OnClick(func() { a.later(fn) })
 			})
 		}
 		cell(float32(widths[0]), "", nil)
@@ -658,17 +671,27 @@ func (a *app) batchColumnBar(d *design) {
 			a.openBatchField("connectPort")
 		})
 		ui.Box().Style(
-			style.Grow(1), style.MinWidth(160), style.Height(42),
+			style.Grow(1), style.MinWidth(160), style.Height(34),
 			style.Padding(0, 6), style.Align(style.Center), style.Justify(style.Center),
 		).Children(func() {
-			label := strings.Join([]string{locales.BatchEdit(), locales.Comment()}, " · ")
-			ui.Button(locales.BatchEdit()).Tooltip(label).OnClick(func() {
-				a.later(func() { a.openBatchField("comment") })
+			label := batchColumnLabel(locales.Comment())
+			button := ui.ButtonBase().Label(label).Tooltip(label).Children(func() {
+				ui.Icon(icoEdit).Style(style.FontSize(14), style.TextColor(d.muted))
 			})
+			button.Style(
+				style.Width(28), style.Height(28), style.Radius(6),
+				style.Align(style.Center), style.Justify(style.Center),
+				style.Hover(style.Background(d.soft)),
+			)
+			button.OnClick(func() { a.later(func() { a.openBatchField("comment") }) })
 		})
 		cell(82, "", nil)
 		cell(78, "", nil)
 	})
+}
+
+func batchColumnLabel(column string) string {
+	return strings.Join([]string{locales.BatchEdit(), column}, " · ")
 }
 
 func (a *app) content(d *design) {

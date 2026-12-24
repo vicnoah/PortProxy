@@ -453,6 +453,13 @@ func TestBatchEditDialogRendersFilteredTarget(t *testing.T) {
 		t.Fatal(err)
 	}
 	tt.Frame()
+	if !a.batchMode {
+		t.Fatal("batch mode did not turn on")
+	}
+	if err := tt.Click(batchColumnLabel(locales.TypeLabel())); err != nil {
+		t.Fatal(err)
+	}
+	tt.Frame()
 	if !tt.HasText(locales.BatchEditTitle()) || !tt.HasText(locales.BatchTargetFiltered(2)) {
 		t.Fatalf("batch dialog texts = %q", tt.Texts())
 	}
