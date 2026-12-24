@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.4
+
+- Add Windows Firewall synchronization for PortProxy rules.
+- Add filtered and selected rule batch editing with a compact column mode.
+- Hide the console window during Windows Firewall operations.
+
 ## 1.4.4-beta.4
 
 - Replace the persistent batch edit text row with a single toolbar switch.
