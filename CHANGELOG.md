@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.4-beta.3
+
+- Hide the console window while synchronizing Windows Firewall rules.
+- Add batch edit buttons above each editable table column.
+- Open a focused batch edit dialog for the selected column.
+
 ## 1.4.4-beta.2
 
 - Fix Windows Firewall rule creation on systems where `group` is not accepted by `netsh`.

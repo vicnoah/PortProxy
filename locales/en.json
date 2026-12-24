@@ -105,7 +105,7 @@
   "firewallOnlyEnabled": "Applied while the rule is enabled",
   "batchEdit": "Batch edit",
   "batchEditTitle": "Batch edit rules",
-  "batchEditSub": "Only checked fields will be changed",
+  "batchEditSub": "Only this column will be changed",
   "batchTargetFiltered": "Editing all {count} filtered rules",
   "batchTargetSelected": "Editing {count} selected rules",
   "batchApply": "Apply changes",

@@ -105,7 +105,7 @@
   "firewallOnlyEnabled": "规则启用时生效",
   "batchEdit": "批量修改",
   "batchEditTitle": "批量修改规则",
-  "batchEditSub": "只修改勾选的字段",
+  "batchEditSub": "只修改当前列",
   "batchTargetFiltered": "正在修改筛选结果中的 {count} 条规则",
   "batchTargetSelected": "正在修改选中的 {count} 条规则",
   "batchApply": "应用修改",

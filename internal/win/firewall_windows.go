@@ -6,16 +6,23 @@ import (
 	"fmt"
 	"os/exec"
 	"strconv"
+	"syscall"
 )
 
 const firewallRuleGroup = "PortProxy"
 
 func firewallRuleName(id string) string { return firewallRuleGroup + "-" + id }
 
+func firewallCommand(args ...string) *exec.Cmd {
+	cmd := exec.Command("netsh", args...)
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
+	return cmd
+}
+
 func AllowInboundTCP(ruleID string, port int) error {
 	name := firewallRuleName(ruleID)
-	_ = exec.Command("netsh", "advfirewall", "firewall", "delete", "rule", "name="+name).Run()
-	cmd := exec.Command("netsh", "advfirewall", "firewall", "add", "rule",
+	_ = firewallCommand("advfirewall", "firewall", "delete", "rule", "name="+name).Run()
+	cmd := firewallCommand("advfirewall", "firewall", "add", "rule",
 		"name="+name,
 		"dir=in", "action=allow", "protocol=TCP",
 		"localport="+strconv.Itoa(port), "profile=any")
@@ -26,7 +33,7 @@ func AllowInboundTCP(ruleID string, port int) error {
 }
 
 func RemoveInboundTCP(ruleID string) error {
-	cmd := exec.Command("netsh", "advfirewall", "firewall", "delete", "rule",
+	cmd := firewallCommand("advfirewall", "firewall", "delete", "rule",
 		"name="+firewallRuleName(ruleID))
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("remove firewall rule: %w (%s)", err, out)

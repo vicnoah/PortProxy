@@ -1078,13 +1078,13 @@ func (msgs Messages) BatchEditTitle() string {
 	return Catalog.Format(msgs.locale, "batchEditTitle", nil)
 }
 
-// BatchEditSub says "Only checked fields will be changed"
+// BatchEditSub says "Only this column will be changed"
 // in the language the app shows.
 func BatchEditSub() string {
 	return i18n.Say(func(l string) string { return In(l).BatchEditSub() })
 }
 
-// BatchEditSub says "Only checked fields will be changed"
+// BatchEditSub says "Only this column will be changed"
 // in the language of msgs.
 func (msgs Messages) BatchEditSub() string {
 	return Catalog.Format(msgs.locale, "batchEditSub", nil)

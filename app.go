@@ -29,7 +29,7 @@ func appVersion() string {
 	if v := mygo.App.Version(); v != "" {
 		return v
 	}
-	return "1.4.4-beta.2"
+	return "1.4.4-beta.3"
 }
 
 var columnIDs = []string{
@@ -121,6 +121,7 @@ type setProxyForm struct {
 type batchEditForm struct {
 	open               bool
 	ids                []string
+	field              string
 	listenOnEnabled    bool
 	listenOn           string
 	listenPortEnabled  bool
@@ -1366,21 +1367,32 @@ func (a *app) batchTargetIDs() []string {
 }
 
 func (a *app) openBatchEdit() {
+	a.openBatchField("listenOn")
+}
+
+func (a *app) openBatchField(field string) {
 	ids := a.batchTargetIDs()
 	if len(ids) == 0 {
 		return
 	}
-	a.batch = batchEditForm{
-		open: true, ids: ids,
-		typ: typeOptions()[0],
+	f := batchEditForm{open: true, ids: ids, field: field, typ: typeOptions()[0]}
+	switch field {
+	case "listenOn":
+		f.listenOnEnabled = true
+	case "listenPort":
+		f.listenPortEnabled = true
+	case "connectTo":
+		f.connectToEnabled = true
+	case "connectPort":
+		f.connectPortEnabled = true
+	case "type":
+		f.typeEnabled = true
+	case "comment":
+		f.commentEnabled = true
+	default:
+		return
 	}
-}
-
-func (a *app) batchTargetCount() int {
-	if n := a.selection.Len(); n > 0 {
-		return n
-	}
-	return a.visibleRules
+	a.batch = f
 }
 
 func (a *app) batchRule(id string) *data.Rule {

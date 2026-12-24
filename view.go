@@ -434,12 +434,6 @@ func (a *app) topbar() {
 				func() { a.later(a.doRefresh) })
 			iconOnlyButton(icoZap, locales.FlushDNS(),
 				func() { a.later(a.flushDNS) })
-			ui.Dynamic(func() {
-				a.revision.Get()
-				ui.Button(locales.BatchEdit()).
-					Disabled(a.batchTargetCount() == 0).
-					OnClick(func() { a.later(a.openBatchEdit) })
-			})
 			iconButton(locales.NewRule(), icoPlus, true).OnClick(func() {
 				a.later(a.openNewProxy)
 			})
@@ -621,6 +615,62 @@ func (a *app) filterBar(d *design) {
 		})
 }
 
+func (a *app) batchColumnBar(d *design) {
+	widths := a.displayWidths()
+	ui.Row().Style(style.Height(42), style.NoShrink(true), style.Gap(0)).Children(func() {
+		cell := func(width float32, label string, fn func()) {
+			ui.Box().Style(
+				style.Width(width), style.MinWidth(width), style.Height(42),
+				style.Padding(0, 6), style.Align(style.Center), style.Justify(style.Center),
+			).Children(func() {
+				if label == "" {
+					return
+				}
+				ui.Button(locales.BatchEdit()).
+					Tooltip(label).
+					OnClick(func() { a.later(fn) })
+			})
+		}
+		cell(float32(widths[0]), "", nil)
+		cell(float32(widths[1]), strings.Join([]string{
+			locales.BatchEdit(), locales.TypeLabel(),
+		}, " · "), func() {
+			a.openBatchField("type")
+		})
+		cell(float32(widths[2]), strings.Join([]string{
+			locales.BatchEdit(), locales.ListenOn(),
+		}, " · "), func() {
+			a.openBatchField("listenOn")
+		})
+		cell(float32(widths[3]), strings.Join([]string{
+			locales.BatchEdit(), locales.ListenPort(),
+		}, " · "), func() {
+			a.openBatchField("listenPort")
+		})
+		cell(float32(widths[4]), strings.Join([]string{
+			locales.BatchEdit(), locales.ConnectTo(),
+		}, " · "), func() {
+			a.openBatchField("connectTo")
+		})
+		cell(float32(widths[5]), strings.Join([]string{
+			locales.BatchEdit(), locales.ConnectPort(),
+		}, " · "), func() {
+			a.openBatchField("connectPort")
+		})
+		ui.Box().Style(
+			style.Grow(1), style.MinWidth(160), style.Height(42),
+			style.Padding(0, 6), style.Align(style.Center), style.Justify(style.Center),
+		).Children(func() {
+			label := strings.Join([]string{locales.BatchEdit(), locales.Comment()}, " · ")
+			ui.Button(locales.BatchEdit()).Tooltip(label).OnClick(func() {
+				a.later(func() { a.openBatchField("comment") })
+			})
+		})
+		cell(82, "", nil)
+		cell(78, "", nil)
+	})
+}
+
 func (a *app) content(d *design) {
 	ui.Box().
 		Style(style.Grow(1), style.Shrink(1), style.MinWidth(0), style.Padding(0, 24, 16, 24)).
@@ -643,6 +693,7 @@ func (a *app) content(d *design) {
 					if len(a.rows) == 0 {
 						a.emptyState(d)
 					} else {
+						a.batchColumnBar(d)
 						tbl := ui.Table(
 							a.rows,
 							func(r row) string { return r.key },
@@ -1001,7 +1052,6 @@ func (a *app) statusBar(d *design) {
 func (a *app) buildContextMenu(m *ui.Menu) {
 	ids := a.selectedIDs()
 	anySel, oneSel := len(ids) > 0, len(ids) == 1
-	batchIDs := a.batchTargetIDs()
 	anyDisabled, anyEnabled := false, false
 	for _, id := range ids {
 		if r := a.ruleByID(id); r != nil {
@@ -1054,9 +1104,6 @@ func (a *app) buildContextMenu(m *ui.Menu) {
 	m.Item(locales.Delete()).Disabled(!anySel).
 		Shortcut(0, ui.KeyDelete).OnClick(func() {
 		a.later(a.deleteSelected)
-	})
-	m.Item(locales.BatchEdit()).Disabled(len(batchIDs) == 0).OnClick(func() {
-		a.later(a.openBatchEdit)
 	})
 	m.Separator()
 	m.Submenu(locales.More(), a.buildMoreMenu)
