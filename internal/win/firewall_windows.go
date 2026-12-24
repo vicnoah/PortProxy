@@ -17,7 +17,6 @@ func AllowInboundTCP(ruleID string, port int) error {
 	_ = exec.Command("netsh", "advfirewall", "firewall", "delete", "rule", "name="+name).Run()
 	cmd := exec.Command("netsh", "advfirewall", "firewall", "add", "rule",
 		"name="+name,
-		"group="+firewallRuleGroup,
 		"dir=in", "action=allow", "protocol=TCP",
 		"localport="+strconv.Itoa(port), "profile=any")
 	if out, err := cmd.CombinedOutput(); err != nil {

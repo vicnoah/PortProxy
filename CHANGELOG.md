@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.4-beta.2
+
+- Fix Windows Firewall rule creation on systems where `group` is not accepted by `netsh`.
+- Make the batch edit entry visible in the main toolbar.
+- Show the firewall option's label in the rule dialog.
+
 ## 1.4.4-beta.1
 
 - Add batch editing for the currently filtered or selected rules.

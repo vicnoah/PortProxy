@@ -29,7 +29,7 @@ func appVersion() string {
 	if v := mygo.App.Version(); v != "" {
 		return v
 	}
-	return "1.4.4-beta.1"
+	return "1.4.4-beta.2"
 }
 
 var columnIDs = []string{
@@ -1374,6 +1374,13 @@ func (a *app) openBatchEdit() {
 		open: true, ids: ids,
 		typ: typeOptions()[0],
 	}
+}
+
+func (a *app) batchTargetCount() int {
+	if n := a.selection.Len(); n > 0 {
+		return n
+	}
+	return a.visibleRules
 }
 
 func (a *app) batchRule(id string) *data.Rule {

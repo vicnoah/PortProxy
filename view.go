@@ -434,6 +434,12 @@ func (a *app) topbar() {
 				func() { a.later(a.doRefresh) })
 			iconOnlyButton(icoZap, locales.FlushDNS(),
 				func() { a.later(a.flushDNS) })
+			ui.Dynamic(func() {
+				a.revision.Get()
+				ui.Button(locales.BatchEdit()).
+					Disabled(a.batchTargetCount() == 0).
+					OnClick(func() { a.later(a.openBatchEdit) })
+			})
 			iconButton(locales.NewRule(), icoPlus, true).OnClick(func() {
 				a.later(a.openNewProxy)
 			})

@@ -88,7 +88,7 @@ Windows installer (NSIS, in-place upgrade):
 ```sh
 go tool mygo build -platform windows/amd64
 # build/windows-amd64/PortProxy.exe
-# build/windows-amd64/portproxy-setup-1.4.4-beta.1-amd64.exe
+# build/windows-amd64/portproxy-setup-1.4.4-beta.2-amd64.exe
 ```
 
 `MYGO_LOCALE=zh-Hans go run .` forces Chinese for one run.

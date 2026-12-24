@@ -149,6 +149,9 @@ func TestRuleDialogEditsSignals(t *testing.T) {
 	if err := tt.Click(locales.NewRule()); err != nil {
 		t.Fatal(err)
 	}
+	if !tt.HasText(locales.AllowFirewall()) {
+		t.Fatal("firewall switch has no visible label")
+	}
 	for _, field := range []struct{ label, value string }{
 		{locales.ListenPort(), "4080"},
 		{locales.ConnectTo(), "127.0.0.1"},
@@ -441,8 +444,14 @@ func TestBatchEditDialogRendersFilteredTarget(t *testing.T) {
 	}
 	a.refresh()
 	a.setFilter("ubuntu")
-	a.openBatchEdit()
 	tt := ui.NewTester(a.view, 1180, 760)
+	tt.Frame()
+	if !tt.HasText(locales.BatchEdit()) {
+		t.Fatal("batch edit entry is not visible")
+	}
+	if err := tt.Click(locales.BatchEdit()); err != nil {
+		t.Fatal(err)
+	}
 	tt.Frame()
 	if !tt.HasText(locales.BatchEditTitle()) || !tt.HasText(locales.BatchTargetFiltered(2)) {
 		t.Fatalf("batch dialog texts = %q", tt.Texts())

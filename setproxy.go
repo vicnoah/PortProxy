@@ -127,8 +127,7 @@ func (a *app) setProxyModal(d *design) {
 					OnChange(func() { f.group = group.Get() }).
 					Label(locales.Group()).Style(s.Width(s.Fill))
 			})
-			ui.Switch(firewall, "").
-				Label(locales.AllowFirewall()).
+			ui.Switch(firewall, locales.AllowFirewall()).
 				OnChange(func() { f.firewall = firewall.Get() }).
 				Tooltip(locales.FirewallOnlyEnabled())
 
